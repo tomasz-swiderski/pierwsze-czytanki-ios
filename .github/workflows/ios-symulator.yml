@@ -1,0 +1,79 @@
+# Pierwsze Czytanki na iPhone'a: budowa powłoki iOS i test w symulatorze iPhone'a i iPada (bez konta Apple i bez podpisu).
+name: iOS symulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-symulator
+  cancel-in-progress: true
+
+jobs:
+  symulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Narzędzia
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Projekt Xcode z project.yml
+        run: xcodegen generate
+
+      - name: Budowa dla symulatora (Debug, z trybem testu)
+        run: |
+          set -o pipefail
+          xcodebuild -project Czytanki.xcodeproj -scheme Czytanki -configuration Debug \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | xcbeautify --renderer github-actions
+
+      - name: Budowa wersji do App Store (Release, iPhone, bez podpisu) – kompiluje się bez kodu testu
+        run: |
+          set -o pipefail
+          xcodebuild -project Czytanki.xcodeproj -scheme Czytanki -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -derivedDataPath build-release CODE_SIGNING_ALLOWED=NO build | xcbeautify --renderer github-actions
+
+      - name: Zawartość paczki (Info.plist, plik prywatności, ikona)
+        run: |
+          mkdir -p wyniki
+          A=build-release/Build/Products/Release-iphoneos/Czytanki.app
+          {
+            echo "== Info.plist (Release)"; plutil -p "$A/Info.plist"
+            echo "== PrivacyInfo.xcprivacy"; plutil -p "$A/PrivacyInfo.xcprivacy" || echo "BRAK PrivacyInfo.xcprivacy"
+            echo "== pliki"; ls -la "$A"
+            echo "== rozmiar"; du -sh "$A"
+            echo "== kod testu w Release (oczekiwane: 0)"; strings "$A/Czytanki" | grep -c -- "-czTest" || true
+          } > wyniki/paczka.txt
+          cat wyniki/paczka.txt
+
+      - name: Test w symulatorze iPhone 17 Pro Max (6,9")
+        run: |
+          chmod +x skrypty/test_symulator.sh
+          skrypty/test_symulator.sh build/Build/Products/Debug-iphonesimulator/Czytanki.app wyniki "iPhone 17 Pro Max" iphone \
+            offline_pierwszy start pulpit dzwiek linki plik offline
+
+      - name: Test w symulatorze iPad Pro 13"
+        run: |
+          skrypty/test_symulator.sh build/Build/Products/Debug-iphonesimulator/Czytanki.app wyniki "iPad Pro 13-inch (M5)" ipad \
+            offline_pierwszy start pulpit linki
+
+      - name: Wyniki
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-symulator-wyniki
+          path: wyniki
+          retention-days: 14

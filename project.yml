@@ -1,0 +1,35 @@
+# Pierwsze Czytanki na iPhone'a i iPada: powłoka aplikacji (WKWebView) otwierająca https://pierwsze-czytanki.pl/?app=1&zrodlo=ios.
+# Projekt Xcode powstaje z tego pliku na Macu (XcodeGen): `xcodegen generate` w katalogu repozytorium.
+# Budowa i test w symulatorze: .github/workflows/ios-symulator.yml (push na main albo ręcznie).
+name: Czytanki
+options:
+  bundleIdPrefix: pl.pierwszeczytanki
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: pl
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  Czytanki:
+    type: application
+    platform: iOS
+    sources:
+      - path: Czytanki
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.pierwszeczytanki.app
+        PRODUCT_NAME: Czytanki
+        INFOPLIST_FILE: Czytanki/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        SWIFT_EMIT_LOC_STRINGS: NO
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
