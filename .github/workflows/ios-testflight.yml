@@ -1,0 +1,131 @@
+# Pierwsze Czytanki na iPhone'a: podpisana budowa i wysyłka do TestFlight (Mac w chmurze, bez Maca u właściciela).
+# Uruchamiane tylko ręcznie (Actions → iOS TestFlight → Run workflow), bo każda budowa trafia do Apple.
+#
+# Wymaga sekretów repozytorium (wkleja je właściciel; w repozytorium publicznym są niewidoczne i nie trafiają do forków):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 – klucz App Store Connect API z rolą Admin
+#   (App Manager zwykle kończy się „Cloud signing permission error” przy podpisie w chmurze).
+#
+# Podpis: archiwum bez podpisu, podpis dopiero przy eksporcie (certyfikat dystrybucyjny zarządzany przez Apple w chmurze).
+# Podpis już przy archiwum tworzyłby na każdym nowym Macu w chmurze nowy certyfikat deweloperski, a Apple ma na nie limit.
+# Pierwsze uruchomienie rejestruje identyfikator pl.pierwszeczytanki.app; rekord aplikacji w App Store Connect
+# zakłada się ręcznie w panelu (API go nie tworzy), inaczej wysyłka kończy się komunikatem, co zrobić.
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      wersja:
+        description: "Numer wersji widoczny w sklepie (np. 1.0)"
+        required: true
+        default: "1.0"
+      tryb:
+        description: "testflight = budowa i wysyłka; identyfikator = tylko rejestracja identyfikatora aplikacji i sprawdzenie klucza"
+        required: true
+        default: testflight
+        type: choice
+        options: [testflight, identyfikator]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_PATH: ${{ github.workspace }}/../asc/AuthKey.p8
+      # Numer budowy rośnie z każdym uruchomieniem tego zadania (Apple wymaga nowego numeru przy każdej wysyłce).
+      NUMER_BUDOWY: ${{ github.run_number }}
+      WERSJA: ${{ inputs.wersja }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Klucz App Store Connect z sekretów
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          brak=0
+          for s in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!s}" ]; then echo "::error::Brak sekretu $s w repozytorium (Settings → Secrets and variables → Actions)."; brak=1; fi
+          done
+          [ "$brak" = 0 ] || exit 1
+          mkdir -p "$(dirname "$ASC_KEY_PATH")"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          chmod 600 "$ASC_KEY_PATH"
+          grep -q "BEGIN PRIVATE KEY" "$ASC_KEY_PATH" || { echo "::error::ASC_KEY_P8 nie wygląda na plik .p8 (brak BEGIN PRIVATE KEY). Wklej całą zawartość pliku."; exit 1; }
+
+      - name: Narzędzia
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          python3 -m venv ../venv-asc
+          ../venv-asc/bin/pip install --quiet "pyjwt[crypto]"
+
+      - name: Identyfikator aplikacji i zespół Apple
+        run: ../venv-asc/bin/python skrypty/asc.py zespol >> "$GITHUB_ENV"
+
+      - name: Rekord aplikacji w App Store Connect
+        if: inputs.tryb == 'testflight'
+        run: ../venv-asc/bin/python skrypty/asc.py aplikacja
+
+      - name: Projekt Xcode z project.yml
+        if: inputs.tryb == 'testflight'
+        run: xcodegen generate
+
+      - name: Archiwum (Release, bez podpisu)
+        if: inputs.tryb == 'testflight'
+        run: |
+          set -o pipefail
+          xcodebuild -project Czytanki.xcodeproj -scheme Czytanki -configuration Release \
+            -destination "generic/platform=iOS" -archivePath build/Czytanki.xcarchive archive \
+            MARKETING_VERSION="$WERSJA" CURRENT_PROJECT_VERSION="$NUMER_BUDOWY" DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | xcbeautify --renderer github-actions
+
+      - name: Podpis w chmurze Apple i wysyłka do App Store Connect (TestFlight)
+        if: inputs.tryb == 'testflight'
+        run: |
+          set -o pipefail
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Czytanki.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/eksport \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | xcbeautify --renderer github-actions
+          echo "::notice::Wysłano wersję $WERSJA ($NUMER_BUDOWY). Apple przetwarza ją zwykle kilkanaście minut, potem jest w TestFlight."
+
+      - name: Usunięcie klucza z Maca
+        if: always()
+        run: rm -f "$ASC_KEY_PATH"
+
+      - name: Dziennik budowy
+        if: failure() && inputs.tryb == 'testflight'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-testflight-dziennik
+          path: |
+            build/eksport/*.log
+            ~/Library/Logs/DiagnosticReports/*.ips
+          if-no-files-found: ignore
+          retention-days: 7
