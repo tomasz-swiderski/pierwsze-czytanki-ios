@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tlo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#CFE6FF"/>
+      <stop offset="1" stop-color="#FFF0C4"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#tlo)"/>
+  <!-- uszy -->
+  <path d="M296 336 Q284 236 326 168 Q366 240 436 262 Z" fill="#8E4A1C"/>
+  <path d="M728 336 Q740 236 698 168 Q658 240 588 262 Z" fill="#8E4A1C"/>
+  <!-- ciało -->
+  <ellipse cx="512" cy="540" rx="275" ry="320" fill="#B8662C"/>
+  <ellipse cx="512" cy="650" rx="185" ry="200" fill="#F2BD84"/>
+  <!-- piórka na brzuchu -->
+  <g fill="none" stroke="#D99A5B" stroke-width="12" stroke-linecap="round">
+    <path d="M440 560 q22 22 44 0"/><path d="M540 560 q22 22 44 0"/>
+    <path d="M490 610 q22 22 44 0"/>
+  </g>
+  <!-- tarcze oczu -->
+  <circle cx="414" cy="410" r="112" fill="#E9A262"/>
+  <circle cx="610" cy="410" r="112" fill="#E9A262"/>
+  <circle cx="414" cy="410" r="86" fill="#FFFFFF"/>
+  <circle cx="610" cy="410" r="86" fill="#FFFFFF"/>
+  <circle cx="426" cy="420" r="44" fill="#2A1A0E"/>
+  <circle cx="598" cy="420" r="44" fill="#2A1A0E"/>
+  <circle cx="440" cy="404" r="14" fill="#FFFFFF"/>
+  <circle cx="612" cy="404" r="14" fill="#FFFFFF"/>
+  <!-- dziób -->
+  <path d="M482 478 L542 478 L512 540 Z" fill="#F5A623"/>
+  <!-- książka -->
+  <path d="M512 720 Q410 676 286 700 L286 868 Q410 846 512 888 Q614 846 738 868 L738 700 Q614 676 512 720 Z" fill="#2F6FD8"/>
+  <path d="M512 708 Q412 664 304 684 L304 846 Q412 828 512 868 Z" fill="#FFFFFF"/>
+  <path d="M512 708 Q612 664 720 684 L720 846 Q612 828 512 868 Z" fill="#FFFFFF"/>
+  <path d="M512 708 L512 868" stroke="#C9D8F2" stroke-width="8"/>
+  <g fill="none" stroke="#B9C9E6" stroke-width="10" stroke-linecap="round">
+    <path d="M346 728 Q410 716 470 736"/><path d="M346 768 Q410 756 470 776"/><path d="M346 808 Q410 796 470 816"/>
+    <path d="M554 736 Q614 716 678 728"/><path d="M554 776 Q614 756 678 768"/><path d="M554 816 Q614 796 678 808"/>
+  </g>
+  <!-- skrzydła trzymające książkę -->
+  <path d="M262 520 Q200 680 300 760 Q340 700 330 600 Z" fill="#8E4A1C"/>
+  <path d="M762 520 Q824 680 724 760 Q684 700 694 600 Z" fill="#8E4A1C"/>
+</svg>
