@@ -5,7 +5,7 @@ import Network
 
 /// Okno aplikacji: Czytanki z pierwsze-czytanki.pl bez paska przeglądarki.
 /// Natywne elementy paczki: ekran startu, ekran braku internetu z ponowieniem po powrocie sieci,
-/// okno Safari dla stron spoza aplikacji (po bramce rodzica w aplikacji), okna systemowe dla alert/confirm,
+/// bramka rodzica przed każdym wyjściem z aplikacji (BramkaRodzica), okno Safari dla stron spoza aplikacji, okna systemowe dla alert/confirm,
 /// lektor przy wyciszonym telefonie (AppDelegate), praca bez sieci (App-Bound Domains + service worker strony).
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private(set) var webView: WKWebView!
@@ -107,8 +107,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
         if ["about", "blob", "data"].contains(schemat) { decisionHandler(.allow); return }
         if schemat != "http" && schemat != "https" {
-            // mailto:, tel: i podobne: aplikacja otwiera je dopiero po bramce rodzica.
-            UIApplication.shared.open(url)
+            // mailto:, tel: i podobne wyprowadzają z aplikacji tak samo jak strona: najpierw bramka rodzica.
+            otworzPozaAplikacja(url)
             decisionHandler(.cancel); return
         }
         // Ramki wewnątrz strony pilnuje sam WebKit (App-Bound Domains); decydujemy tylko o głównym oknie.
@@ -127,15 +127,25 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         return nil
     }
 
+    /// Jedyne wyjście z aplikacji: strona, mail i telefon otwierają się dopiero po dobrej odpowiedzi w bramce rodzica.
     func otworzPozaAplikacja(_ url: URL) {
         // Strona po window.open(...) bez okna próbuje jeszcze location.href = ten sam adres: otwieramy raz.
         if let o = ostatnieZewnetrzne, o.url == url, Date().timeIntervalSince(o.kiedy) < 2 { return }
+        guard presentedViewController == nil else { return }
         ostatnieZewnetrzne = (url, Date())
+        #if DEBUG
+        test?.zdarzenie("bramka", url.absoluteString)
+        #endif
+        BramkaRodzica.zapytaj(nad: self) { [weak self] tak in self?.poBramce(tak, url) }
+    }
+
+    func poBramce(_ tak: Bool, _ url: URL) {
+        ostatnieZewnetrzne = nil
+        guard tak else { return }
         #if DEBUG
         test?.zdarzenie("poza_aplikacja", url.absoluteString)
         #endif
         guard let s = url.scheme?.lowercased(), s == "http" || s == "https" else { UIApplication.shared.open(url); return }
-        guard presentedViewController == nil else { return }
         let safari = SFSafariViewController(url: url)
         safari.dismissButtonStyle = .close
         safari.preferredControlTintColor = Konfig.akcent

@@ -140,6 +140,7 @@ final class TrybTestu {
             wyniki["sesja_kategoria_po"] = AVAudioSession.sharedInstance().category.rawValue
 
         case "linki":
+            let regulamin = URL(string: "https://pierwsze-czytanki.pl/regulamin/")!
             var reguly: [String: Bool] = [:]
             for a in ["https://pierwsze-czytanki.pl/?app=1&zrodlo=ios", "https://pierwsze-czytanki.pl/index.html",
                       "https://pierwsze-czytanki.pl/", "https://pierwsze-czytanki.pl/regulamin/",
@@ -147,13 +148,34 @@ final class TrybTestu {
                 reguly[a] = Konfig.wAplikacji(URL(string: a)!)
             }
             wyniki["w_aplikacji"] = reguly
+            // bramka rodzica: strona otwiera się dopiero po dobrej odpowiedzi, „Anuluj” i zła odpowiedź zostawiają w aplikacji
             await js("gzOpenTeraz('/regulamin/')")
+            await pauza(3)
+            wyniki["bramka_przed_strona"] = vc?.presentedViewController is UIAlertController
+            await zrzut("bramka_rodzica")
+            vc?.dismiss(animated: false)
+            vc?.poBramce(false, regulamin)
+            await pauza(1)
+            wyniki["po_anuluj_bez_safari"] = vc?.presentedViewController == nil
+            await js("gzOpenTeraz('/regulamin/')")
+            await pauza(3)
+            let pierwsze = BramkaRodzica.ostatnieZadanie
+            odpowiedz("1", regulamin)
+            await pauza(2)
+            wyniki["po_zlej_nowa_bramka"] = vc?.presentedViewController is UIAlertController
+            await zrzut("bramka_po_zlej_odpowiedzi")
+            wyniki["zadania"] = [pierwsze?.tekst ?? "brak", BramkaRodzica.ostatnieZadanie?.tekst ?? "brak"]
+            odpowiedz(String(BramkaRodzica.ostatnieZadanie?.wynik ?? 0), regulamin)
             await pauza(3)
             wyniki["okno_safari"] = vc?.presentedViewController is SFSafariViewController
             await zrzut("regulamin_w_oknie_safari")
             vc?.dismiss(animated: false)
             await pauza(1)
+            let obca = URL(string: "https://example.com/")!
             await js("location.href='https://example.com/'")
+            await pauza(3)
+            wyniki["bramka_obca_domena"] = vc?.presentedViewController is UIAlertController
+            odpowiedz(String(BramkaRodzica.ostatnieZadanie?.wynik ?? 0), obca)
             await pauza(3)
             wyniki["okno_safari_obca_domena"] = vc?.presentedViewController is SFSafariViewController
             wyniki["adres_aplikacji_po"] = vc?.webView.url?.absoluteString ?? ""
@@ -173,6 +195,11 @@ final class TrybTestu {
     }
 
     // MARK: - Pomocnicze
+
+    private func odpowiedz(_ tekst: String, _ url: URL) {
+        guard let vc = self.vc else { return }
+        BramkaRodzica.odpowiedzWTescie(tekst, nad: vc) { [weak vc] tak in vc?.poBramce(tak, url) }
+    }
 
     private static let stanStrony = """
     (()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let t=[],n;

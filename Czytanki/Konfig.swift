@@ -17,7 +17,7 @@ enum Konfig {
     }
 
     /// Znacznik w User-Agent: po nim strona rozpoznaje aplikację z App Store także po przeładowaniu (IOSAPP w index.html).
-    static var znacznikUA: String { "Mobile/15E148 CzytankiIOS/\(wersja)" }
+    static var znacznikUA: String { "Mobile/15E148 CzytankiIOS/\(wersja) \(BramkaRodzica.znacznikUA)" }
 
     /// Czy adres otwieramy w oknie aplikacji. Tylko sama aplikacja (/ i /index.html na naszej domenie);
     /// regulamin, polityka, plakat, strony www, panel nauczyciela i wszystko spoza domeny idzie do okna Safari w aplikacji.
